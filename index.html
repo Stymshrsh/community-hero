@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Community Hero | IIT (BHU) &amp; Varanasi</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="wrap nav-inner">
+      <div>
+        <h1 class="brand">Community Hero</h1>
+        <p class="sub">IIT (BHU) &amp; Varanasi</p>
+      </div>
+      <nav class="tabs" aria-label="Views">
+        <button type="button" id="tab-feed" class="tab active" data-view="view-feed" aria-current="page">Feed</button>
+        <button type="button" id="tab-report" class="tab" data-view="view-report">Report Issue</button>
+        <button type="button" id="tab-admin" class="tab" data-view="view-admin">Admin (Demo)</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="view-feed">
+      <div class="kpis">
+        <div class="card kpi"><span>Total</span><strong id="kpi-total">0</strong></div>
+        <div class="card kpi"><span>Reported</span><strong id="kpi-reported">0</strong></div>
+        <div class="card kpi"><span>In Progress</span><strong id="kpi-progress">0</strong></div>
+        <div class="card kpi"><span>Resolved</span><strong id="kpi-resolved">0</strong></div>
+      </div>
+
+      <div class="filters">
+        <input type="search" id="search-input" placeholder="Search issues or places" aria-label="Search issues">
+        <select id="filter-status" aria-label="Filter by status">
+          <option value="All">All statuses</option>
+          <option>Reported</option>
+          <option>In Progress</option>
+          <option>Resolved</option>
+        </select>
+        <div class="pills" role="group" aria-label="Filter by category">
+          <button type="button" class="pill active" data-category="All">All</button>
+          <button type="button" class="pill" data-category="Roads">Roads</button>
+          <button type="button" class="pill" data-category="Water">Water</button>
+          <button type="button" class="pill" data-category="Waste">Waste</button>
+          <button type="button" class="pill" data-category="Streetlights">Streetlights</button>
+          <button type="button" class="pill" data-category="Other">Other</button>
+        </div>
+      </div>
+
+      <div id="reports-grid" class="grid"></div>
+    </section>
+
+    <section id="view-report" hidden>
+      <form id="report-form" class="card form">
+        <h2>Report an issue</h2>
+        <label>Photo
+          <input type="file" id="input-photo" name="photo" accept="image/*">
+        </label>
+        <img id="photo-preview" alt="Preview of your selected photo" hidden>
+        <label>Title
+          <input id="input-title" name="title" maxlength="100" placeholder="Broken drain cover" required>
+        </label>
+        <label>Description
+          <textarea id="input-description" name="description" rows="4" placeholder="What is wrong, and since when?" required></textarea>
+        </label>
+        <label>Location
+          <input id="input-location" name="location" placeholder="Near Limbdi Corner" required>
+        </label>
+        <button type="button" id="btn-ai-suggest" class="btn">Suggest Category with AI</button>
+        <p id="ai-status" class="note" aria-live="polite">AI suggestions aren’t connected yet.</p>
+        <div class="row">
+          <label>Category
+            <select id="input-category" name="category">
+              <option>Roads</option><option>Water</option><option>Waste</option>
+              <option>Streetlights</option><option>Other</option>
+            </select>
+          </label>
+          <label>Severity
+            <select id="input-severity" name="severity">
+              <option>Low</option><option selected>Medium</option><option>High</option>
+            </select>
+          </label>
+        </div>
+        <button type="submit" id="btn-submit" class="btn primary">Submit report</button>
+      </form>
+    </section>
+
+    <section id="view-admin" hidden>
+      <p class="banner">Demo Mode: Status updates apply live for evaluators.</p>
+      <div id="admin-list" class="card"></div>
+    </section>
+  </main>
+
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

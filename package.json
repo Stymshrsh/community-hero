@@ -1,0 +1,25 @@
+{
+  "name": "community_hero_ps",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An AI-powered platform for citizens to report and track local community issues.",
+  "main": "index.js",
+  
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Stymshrsh/community-hero.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Stymshrsh/community-hero/issues"
+  },
+  "homepage": "https://github.com/Stymshrsh/community-hero#readme",
+  "dependencies": {
+    "@google/genai": "^3.12.0"
+  }
+}

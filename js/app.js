@@ -170,7 +170,100 @@ $("admin-list").addEventListener("change", (event) => {
   select.value = select.dataset.current; // snap back: nothing was saved
   showToast("Status updates unlock on Day 4");
 });
-$("btn-ai-suggest").addEventListener("click", () => showToast("AI category suggestion connects on Day 3"));
+
+/* ---------- AI category suggestion ---------- */
+let categoryPickedByUser = false;
+const VALID_AI_CATEGORIES = [
+  "Roads",
+  "Water",
+  "Waste",
+  "Streetlights",
+  "Other"
+];
+
+const setAiStatus = (text) => {
+  $("ai-status").textContent = text;
+};
+
+// User override always wins.
+$("input-category").addEventListener("change", (event) => {
+  categoryPickedByUser = true;
+  setAiStatus(`Using your selected category: ${event.target.value}`);
+});
+
+// Clear status after successful form reset.
+$("report-form").addEventListener("reset", () => {
+  categoryPickedByUser = false;
+  setAiStatus("");
+});
+
+$("btn-ai-suggest").addEventListener("click", async (event) => {
+  // Prevent accidental form submission if button type isn't set.
+  event.preventDefault();
+
+  const description = $("input-description").value.trim();
+
+  if (description.length < 5) {
+    setAiStatus(
+      "Add a short description first, e.g. 'Broken streetlight near Central Library'."
+    );
+    $("input-description").focus();
+    return;
+  }
+
+  const button = $("btn-ai-suggest");
+  const originalLabel = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Analyzing...";
+  setAiStatus("Asking AI...");
+  categoryPickedByUser = false;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const response = await fetch("/api/suggest-category", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ description }),
+      signal: controller.signal
+    });
+
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    if (!VALID_AI_CATEGORIES.includes(data.category)) {
+      throw new Error("Invalid category returned by API");
+    }
+
+    // Don't overwrite if user changed it while AI was thinking.
+    if (!categoryPickedByUser) {
+      $("input-category").value = data.category;
+      setAiStatus(
+        `AI suggested: ${data.category} — you can keep or change it.`
+      );
+    }
+  } catch (err) {
+    console.warn("AI suggestion failed:", err);
+
+    if (!categoryPickedByUser) {
+      setAiStatus(
+        "AI unavailable right now — please select a category manually."
+      );
+      $("input-category").focus();
+    }
+  } finally {
+    clearTimeout(timeoutId);
+    button.disabled = false;
+    button.textContent = originalLabel;
+  }
+});
 
 /* ---------- Photo validation and preview ---------- */
 function photoProblem(file) {

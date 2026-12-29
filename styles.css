@@ -91,3 +91,39 @@ small { display: block; }
   .admin-row { grid-template-columns: 1fr auto; }
   .admin-row > div, .admin-row select { grid-column: 1 / -1; }
 }
+
+/* Final UI polish */
+.photo {
+  aspect-ratio: 16 / 10;
+}
+
+.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.sev-high {
+  background: #f8e1df;
+  border-color: #dfaaa6;
+  color: #94352f;
+}
+
+.sev-medium {
+  background: #f8ecd8;
+  border-color: #d9bd8b;
+  color: #7a5416;
+}
+
+.sev-low {
+  background: #e8f0ea;
+  border-color: #b8c9bd;
+  color: #3f5f4a;
+}
+
+@media (max-width: 640px) {
+  .form,
+  .row {
+    grid-template-columns: 1fr;
+  }
+}

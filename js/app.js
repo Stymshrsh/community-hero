@@ -475,8 +475,70 @@ $("admin-list").addEventListener("change", (event) => {
   updateReportStatus(select);
 });
 
+/* ---------- AI image preparation ---------- */
+// Creates a resized JPEG copy for Gemini. The original File object is never modified.
+async function resizeImageToBase64(file, maxWidth = 1024, quality = 0.78) {
+  let objectUrl = null;
+  let canvas = null;
+
+  try {
+    if (!file || !file.type?.startsWith("image/")) return null;
+
+    // Load the original image through a temporary object URL.
+    objectUrl = URL.createObjectURL(file);
+
+    const image = await new Promise((resolve, reject) => {
+      const img = new Image();
+
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = objectUrl;
+    });
+
+    const originalWidth = image.naturalWidth;
+    const originalHeight = image.naturalHeight;
+
+    if (!originalWidth || !originalHeight) return null;
+
+    // Scale down only; never enlarge the original image.
+    const scale = Math.min(1, maxWidth / originalWidth);
+
+    const width = Math.max(1, Math.round(originalWidth * scale));
+    const height = Math.max(1, Math.round(originalHeight * scale));
+
+    // Detached canvas: it does not affect the visible page.
+    canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) return null;
+
+    context.drawImage(image, 0, 0, width, height);
+
+    // Convert the resized copy to JPEG.
+    const jpegDataUrl = canvas.toDataURL("image/jpeg", quality);
+    const prefix = "data:image/jpeg;base64,";
+
+    if (!jpegDataUrl.startsWith(prefix)) return null;
+
+    // Return only the base64 data, without the data URL prefix.
+    return jpegDataUrl.slice(prefix.length);
+  } catch {
+    // Image processing failure should not prevent text-only suggestions.
+    return null;
+  } finally {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+
+    // Release the temporary canvas memory.
+    if (canvas) {
+      canvas.width = 0;
+      canvas.height = 0;
+    }
+  }
+}
 /* ---------- AI category suggestion ---------- */
-let categoryPickedByUser = false;
 
 const VALID_AI_CATEGORIES = [
   "Roads",
@@ -490,28 +552,47 @@ const setAiStatus = (text) => {
   $("ai-status").textContent = text;
 };
 
-// User override always wins.
+// Track manual edits made while an AI request is running.
+// This prevents a late AI response from overwriting the user's choices.
+let aiRequestInProgress = false;
+const aiEditedDuringRequest = new Set();
+
+// Category remains editable, even while AI is analyzing.
 $("input-category").addEventListener("change", (event) => {
-  categoryPickedByUser = true;
-  setAiStatus(`Using your selected category: ${event.target.value}`);
+  if (aiRequestInProgress) {
+    aiEditedDuringRequest.add("category");
+  }
+
+  setAiStatus(`Using your selected category: ${event.target.value}.`);
 });
 
-// Clear status after successful form reset.
+// Severity remains editable, even while AI is analyzing.
+$("input-severity").addEventListener("change", (event) => {
+  if (aiRequestInProgress) {
+    aiEditedDuringRequest.add("severity");
+  }
+
+  setAiStatus(`Using your selected severity: ${event.target.value}.`);
+});
+
+// Clear AI-related state after a successful form reset.
 $("report-form").addEventListener("reset", () => {
-  categoryPickedByUser = false;
+  aiEditedDuringRequest.clear();
   setAiStatus("");
 });
 
 $("btn-ai-suggest").addEventListener("click", async (event) => {
-  // Prevent accidental form submission if button type isn't set.
   event.preventDefault();
 
   const description = $("input-description").value.trim();
+  const photoFile = $("input-photo").files[0] || null;
 
-  if (description.length < 5) {
+  // A description or a selected photo is sufficient to start.
+  if (description.length < 5 && !photoFile) {
     setAiStatus(
-      "Add a short description first, e.g. 'Broken streetlight near Central Library'."
+      "Add a short description or select a photo first."
     );
+
     $("input-description").focus();
     return;
   }
@@ -520,20 +601,53 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
   const originalLabel = button.textContent;
 
   button.disabled = true;
-  button.textContent = "Analyzing...";
-  setAiStatus("Asking AI...");
-  categoryPickedByUser = false;
+  button.textContent = photoFile
+    ? "Analyzing photo & text..."
+    : "Analyzing...";
+
+  aiRequestInProgress = true;
+  aiEditedDuringRequest.clear();
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+
+  // Keep the request timeout within the existing 8–10 second requirement.
+  const timeoutId = setTimeout(() => {
+    controller.abort();
+  }, 9000);
 
   try {
+    let imageBase64 = null;
+
+    // Prepare a resized copy if a photo was selected.
+    // The original file remains untouched for Supabase Storage.
+    if (photoFile) {
+      imageBase64 = await resizeImageToBase64(photoFile);
+    }
+
+    // If image processing failed and there is no usable description,
+    // there is nothing left to send to the AI endpoint.
+    if (!imageBase64 && description.length < 5) {
+      setAiStatus(
+        "Couldn't process the photo. Please try another image or add a short description."
+      );
+      return;
+    }
+
+    // Catch a timeout that occurred during image preparation.
+    if (controller.signal.aborted) {
+      throw new Error("AI request timed out");
+    }
+
     const response = await fetch("/api/suggest-category", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({ description }),
+      body: JSON.stringify({
+        description,
+        imageBase64,
+        imageMimeType: imageBase64 ? "image/jpeg" : null,
+      }),
       signal: controller.signal,
     });
 
@@ -543,28 +657,97 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
 
     const data = await response.json();
 
-    if (!VALID_AI_CATEGORIES.includes(data.category)) {
-      throw new Error("Invalid category returned by API");
+    if (!data || typeof data !== "object") {
+      throw new Error("Invalid API response");
     }
 
-    // Don't overwrite if user changed it while AI was thinking.
-    if (!categoryPickedByUser) {
-      $("input-category").value = data.category;
-      setAiStatus(
-        `AI suggested: ${data.category} — you can keep or change it.`
+    const categoryInput = $("input-category");
+    const severityInput = $("input-severity");
+    const titleInput = $("input-title");
+
+    // Validate category against both our allowed values and the HTML options.
+    const categoryIsValid =
+      typeof data.category === "string" &&
+      VALID_AI_CATEGORIES.includes(data.category) &&
+      Array.from(categoryInput.options).some(
+        (option) => option.value === data.category
       );
+
+    // Validate severity against the actual options in the form.
+    const severityIsValid =
+      typeof data.severity === "string" &&
+      Array.from(severityInput.options).some(
+        (option) => option.value === data.severity
+      );
+
+    // Apply AI suggestions only when the user hasn't manually changed
+    // the corresponding field while the request was running.
+    if (
+      categoryIsValid &&
+      !aiEditedDuringRequest.has("category")
+    ) {
+      categoryInput.value = data.category;
     }
+
+    if (
+      severityIsValid &&
+      !aiEditedDuringRequest.has("severity")
+    ) {
+      severityInput.value = data.severity;
+    }
+
+    // Never overwrite a title the user has already entered.
+    if (
+      typeof data.title === "string" &&
+      data.title.trim() &&
+      !titleInput.value.trim()
+    ) {
+      titleInput.value = data.title.trim();
+    }
+
+    // Build a clear status message.
+    const suggestions = [];
+
+    if (categoryIsValid) {
+      suggestions.push(`AI suggested: ${data.category}`);
+    }
+
+    if (severityIsValid) {
+      suggestions.push(`${data.severity} severity`);
+    }
+
+    let statusMessage = suggestions.length
+      ? suggestions.join(" • ")
+      : "AI analyzed the report. Please review the suggested fields.";
+
+    if (imageBase64) {
+      statusMessage = `Photo analyzed! ${statusMessage}`;
+    }
+
+    if (aiEditedDuringRequest.has("category")) {
+      statusMessage += " Your manual category choice was kept.";
+    }
+
+    if (aiEditedDuringRequest.has("severity")) {
+      statusMessage += " Your manual severity choice was kept.";
+    }
+
+    setAiStatus(
+      `${statusMessage} — you can edit any field before submitting.`
+    );
   } catch (err) {
     console.warn("AI suggestion failed:", err);
 
-    if (!categoryPickedByUser) {
-      setAiStatus(
-        "AI unavailable right now — please select a category manually."
-      );
-      $("input-category").focus();
-    }
+    setAiStatus(
+      controller.signal.aborted
+        ? "AI request timed out. You can fill in the fields manually."
+        : "AI suggestion unavailable right now. You can fill in the fields manually."
+    );
   } finally {
     clearTimeout(timeoutId);
+
+    aiRequestInProgress = false;
+
     button.disabled = false;
     button.textContent = originalLabel;
   }

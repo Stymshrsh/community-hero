@@ -538,6 +538,7 @@ async function resizeImageToBase64(file, maxWidth = 1024, quality = 0.78) {
     }
   }
 }
+
 /* ---------- AI category suggestion ---------- */
 
 const VALID_AI_CATEGORIES = [
@@ -552,12 +553,11 @@ const setAiStatus = (text) => {
   $("ai-status").textContent = text;
 };
 
-// Track manual edits made while an AI request is running.
-// This prevents a late AI response from overwriting the user's choices.
+// Track manual edits made while an AI request is running
+// so a late AI response never overwrites the user's choices.
 let aiRequestInProgress = false;
 const aiEditedDuringRequest = new Set();
 
-// Category remains editable, even while AI is analyzing.
 $("input-category").addEventListener("change", (event) => {
   if (aiRequestInProgress) {
     aiEditedDuringRequest.add("category");
@@ -566,7 +566,6 @@ $("input-category").addEventListener("change", (event) => {
   setAiStatus(`Using your selected category: ${event.target.value}.`);
 });
 
-// Severity remains editable, even while AI is analyzing.
 $("input-severity").addEventListener("change", (event) => {
   if (aiRequestInProgress) {
     aiEditedDuringRequest.add("severity");
@@ -575,7 +574,6 @@ $("input-severity").addEventListener("change", (event) => {
   setAiStatus(`Using your selected severity: ${event.target.value}.`);
 });
 
-// Clear AI-related state after a successful form reset.
 $("report-form").addEventListener("reset", () => {
   aiEditedDuringRequest.clear();
   setAiStatus("");
@@ -587,12 +585,8 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
   const description = $("input-description").value.trim();
   const photoFile = $("input-photo").files[0] || null;
 
-  // A description or a selected photo is sufficient to start.
   if (description.length < 5 && !photoFile) {
-    setAiStatus(
-      "Add a short description or select a photo first."
-    );
-
+    setAiStatus("Add a short description or select a photo first.");
     $("input-description").focus();
     return;
   }
@@ -609,23 +603,15 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
   aiEditedDuringRequest.clear();
 
   const controller = new AbortController();
-
-  // Keep the request timeout within the existing 8–10 second requirement.
-  const timeoutId = setTimeout(() => {
-    controller.abort();
-  }, 9000);
+  const timeoutId = setTimeout(() => controller.abort(), 9000);
 
   try {
     let imageBase64 = null;
 
-    // Prepare a resized copy if a photo was selected.
-    // The original file remains untouched for Supabase Storage.
     if (photoFile) {
       imageBase64 = await resizeImageToBase64(photoFile);
     }
 
-    // If image processing failed and there is no usable description,
-    // there is nothing left to send to the AI endpoint.
     if (!imageBase64 && description.length < 5) {
       setAiStatus(
         "Couldn't process the photo. Please try another image or add a short description."
@@ -633,16 +619,13 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
       return;
     }
 
-    // Catch a timeout that occurred during image preparation.
     if (controller.signal.aborted) {
       throw new Error("AI request timed out");
     }
 
     const response = await fetch("/api/suggest-category", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         description,
         imageBase64,
@@ -665,55 +648,62 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
     const severityInput = $("input-severity");
     const titleInput = $("input-title");
 
-    // Validate category against both our allowed values and the HTML options.
-    const categoryIsValid =
-      typeof data.category === "string" &&
-      VALID_AI_CATEGORIES.includes(data.category) &&
-      Array.from(categoryInput.options).some(
-        (option) => option.value === data.category
-      );
+    // Normalize casing/whitespace and assign the exact <option> value.
+    const normalize = (value) =>
+      typeof value === "string" ? value.trim().toLowerCase() : "";
 
-    // Validate severity against the actual options in the form.
-    const severityIsValid =
-      typeof data.severity === "string" &&
-      Array.from(severityInput.options).some(
-        (option) => option.value === data.severity
-      );
+    const rawCategory = normalize(data.category);
+    const matchedCategoryOption = VALID_AI_CATEGORIES.some(
+      (c) => c.toLowerCase() === rawCategory
+    )
+      ? Array.from(categoryInput.options).find(
+          (option) => normalize(option.value) === rawCategory
+        )
+      : null;
 
-    // Apply AI suggestions only when the user hasn't manually changed
-    // the corresponding field while the request was running.
-    if (
-      categoryIsValid &&
-      !aiEditedDuringRequest.has("category")
-    ) {
-      categoryInput.value = data.category;
+    const rawSeverity = normalize(data.severity);
+    const matchedSeverityOption = rawSeverity
+      ? Array.from(severityInput.options).find(
+          (option) => normalize(option.value) === rawSeverity
+        )
+      : null;
+
+    // Support both `suggestedTitle` (Day 5 backend) and `title`.
+    const aiTitle = (
+      typeof data.suggestedTitle === "string"
+        ? data.suggestedTitle
+        : typeof data.title === "string"
+          ? data.title
+          : ""
+    ).trim();
+
+    if (matchedCategoryOption && !aiEditedDuringRequest.has("category")) {
+      categoryInput.value = matchedCategoryOption.value;
     }
 
-    if (
-      severityIsValid &&
-      !aiEditedDuringRequest.has("severity")
-    ) {
-      severityInput.value = data.severity;
+    if (matchedSeverityOption && !aiEditedDuringRequest.has("severity")) {
+      severityInput.value = matchedSeverityOption.value;
     }
 
     // Never overwrite a title the user has already entered.
-    if (
-      typeof data.title === "string" &&
-      data.title.trim() &&
-      !titleInput.value.trim()
-    ) {
-      titleInput.value = data.title.trim();
+    let titleApplied = false;
+    if (aiTitle && !titleInput.value.trim()) {
+      titleInput.value = aiTitle;
+      titleApplied = true;
     }
 
-    // Build a clear status message.
     const suggestions = [];
 
-    if (categoryIsValid) {
-      suggestions.push(`AI suggested: ${data.category}`);
+    if (matchedCategoryOption) {
+      suggestions.push(`AI suggested: ${matchedCategoryOption.value}`);
     }
 
-    if (severityIsValid) {
-      suggestions.push(`${data.severity} severity`);
+    if (matchedSeverityOption) {
+      suggestions.push(`${matchedSeverityOption.value} severity`);
+    }
+
+    if (titleApplied) {
+      suggestions.push("title auto-filled");
     }
 
     let statusMessage = suggestions.length
@@ -745,13 +735,12 @@ $("btn-ai-suggest").addEventListener("click", async (event) => {
     );
   } finally {
     clearTimeout(timeoutId);
-
     aiRequestInProgress = false;
-
     button.disabled = false;
     button.textContent = originalLabel;
   }
 });
+
 
 /* ---------- Photo validation and preview ---------- */
 function photoProblem(file) {

@@ -70,6 +70,8 @@ main.wrap { padding: 20px 0 80px; }
 label { display: grid; gap: 6px; font-size: .9rem; font-weight: 500; }
 #photo-preview { width: 100%; max-height: 280px; object-fit: contain; background: #edf0f4; border-radius: 8px; }
 .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn.upvote.is-supported { opacity: 0.75; cursor: default; }
+.btn.upvote:disabled:not(.is-supported) {opacity: 0.7; cursor: wait;}
 
 /* Admin */
 .banner { margin-bottom: 14px; padding: 10px 14px; background: var(--accent-soft); color: var(--accent); border: 1px solid #c5dde4; border-radius: 8px; }
@@ -81,6 +83,7 @@ small { display: block; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 20; width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 8px; color: #fff; }
 #toast.success { background: #246044; }
 #toast.error { background: #94352f; }
+
 
 @media (max-width: 640px) {
   .kpis { grid-template-columns: 1fr 1fr; }

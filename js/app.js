@@ -104,8 +104,9 @@ function renderKpis() {
 function filteredReports() {
   const query = $("search-input").value.trim().toLowerCase();
   const status = $("filter-status").value;
+  const sortBy = $("sort-reports")?.value || "newest";
 
-  return reportRows.filter(
+  const results = reportRows.filter(
     (r) =>
       (status === "All" || r.status === status) &&
       (activeCategory === "All" || r.category === activeCategory) &&
@@ -113,7 +114,16 @@ function filteredReports() {
         .toLowerCase()
         .includes(query)
   );
+
+  if (sortBy === "upvotes") {
+    results.sort(
+      (a, b) => (Number(b.upvotes) || 0) - (Number(a.upvotes) || 0)
+    );
+  }
+
+  return results;
 }
+
 
 const cardHtml = (r) => {
   const reportId = String(r.id);
@@ -121,11 +131,19 @@ const cardHtml = (r) => {
   const isSupported = supportedIds.has(reportId);
   const isPending = pendingSupportIds.has(reportId);
 
-  const buttonLabel = isSupported
+const isOwner = Boolean(
+  r.creator_client_id &&
+    String(r.creator_client_id) === String(clientId)
+);
+
+const buttonLabel = isOwner
+  ? `Your report (${count})`
+  : isSupported
     ? `Supported (${count})`
     : isPending
       ? "Adding support..."
       : `I noticed this too (${count})`;
+
 
   return `
     <article class="card report">
@@ -150,13 +168,14 @@ const cardHtml = (r) => {
 
         <button
           type="button"
-          class="btn upvote${isSupported ? " is-supported" : ""}"
+          class="btn upvote${isSupported ? " is-supported" : ""}${isOwner ? " is-owner" : ""}"
           data-report-id="${escapeHtml(reportId)}"
           aria-pressed="${isSupported ? "true" : "false"}"
-          ${isSupported || isPending ? "disabled" : ""}
+          ${isOwner || isSupported || isPending ? "disabled" : ""}
         >
-          ${escapeHtml(buttonLabel)}
+        ${escapeHtml(buttonLabel)}
         </button>
+
       </div>
     </article>
   `;
@@ -305,6 +324,16 @@ async function addSupport(reportId) {
   // Ignore stale buttons that no longer correspond to a loaded report.
   if (!report) return;
 
+  const isOwner = Boolean(
+    report.creator_client_id &&
+      String(report.creator_client_id) === String(clientId)
+  );
+
+  if (isOwner) {
+    showToast("You can't upvote your own report.", "info");
+    return;
+  }
+
   pendingSupportIds.add(id);
 
   let refreshFeed = false;
@@ -442,6 +471,7 @@ tabs.forEach((tab) =>
 /* ---------- Filters ---------- */
 $("search-input").addEventListener("input", renderFeed);
 $("filter-status").addEventListener("change", renderFeed);
+$("sort-reports")?.addEventListener("change", renderFeed);
 
 const pills = document.querySelectorAll(".pill");
 
@@ -836,13 +866,15 @@ $("report-form").addEventListener("submit", async (event) => {
   if (!db) return showToast(CONFIG_ERROR, "error");
 
   const report = {
-    title: $("input-title").value.trim(),
-    description: $("input-description").value.trim(),
-    location: $("input-location").value.trim(),
-    category: $("input-category").value,
-    severity: $("input-severity").value,
-    photo_url: null,
-  };
+  title: $("input-title").value.trim(),
+  description: $("input-description").value.trim(),
+  location: $("input-location").value.trim(),
+  category: $("input-category").value,
+  severity: $("input-severity").value,
+  photo_url: null,
+  creator_client_id: clientId,
+};
+
 
   // HTML `required` accepts a field full of spaces, so check the trimmed values.
   if (!report.title || !report.description || !report.location) {
@@ -901,6 +933,47 @@ $("report-form").addEventListener("submit", async (event) => {
     button.textContent = label;
   }
 });
+
+/* ---------- Theme toggle (Light / Dark) ---------- */
+const THEME_KEY = "community_hero_theme";
+
+function applyTheme(theme) {
+  const next = theme === "dark" ? "dark" : "light";
+  document.documentElement.setAttribute("data-theme", next);
+
+  const toggle = $("theme-toggle");
+  if (toggle) {
+    const isDark = next === "dark";
+    toggle.setAttribute("aria-pressed", String(isDark));
+    toggle.setAttribute(
+      "aria-label",
+      isDark ? "Switch to light mode" : "Switch to dark mode"
+    );
+    toggle.textContent = isDark ? "☀ Light" : "☾ Dark";
+  }
+}
+
+function getInitialTheme() {
+  try {
+    const saved = window.localStorage.getItem(THEME_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {}
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+}
+
+applyTheme(getInitialTheme());
+
+$("theme-toggle")?.addEventListener("click", () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  const next = current === "dark" ? "light" : "dark";
+  applyTheme(next);
+  try {
+    window.localStorage.setItem(THEME_KEY, next);
+  } catch {}
+});
+
 
 /* ---------- Initial load ---------- */
 loadReports();

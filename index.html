@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Community Hero | Hyperlocal Civic Reporting</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Community Hero | Hyperlocal civic reporting</title>
   <script>
     (function () {
       try {
@@ -18,133 +18,116 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <meta name="theme-color" content="#ff5b24">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="navbar">
-    <div class="wrap nav-inner">
-      <div class="brand-group">
-        <h1 class="brand">Community Hero</h1>
-        <p class="sub">Hyperlocal Civic Reporting</p>
+<header class="navbar">
+  <div class="brand-group"><span class="logo">✓</span><h1 class="brand">Community Hero</h1></div>
+  <nav class="tabs" aria-label="Views">
+    <button type="button" id="tab-feed" class="tab active" data-view="view-feed" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Feed</button>
+    <button type="button" id="tab-report" class="tab" data-view="view-report"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Report Issue</button>
+    <button type="button" id="tab-admin" class="tab" data-view="view-admin"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Admin (Demo)</button>
+  </nav>
+  <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle color theme"><span class="theme-label">Theme</span></button>
+</header>
+
+<main>
+  <section id="view-feed">
+    <div class="hero">
+      <div>
+        <h2>Fix your street, together.</h2>
+        <p>Report potholes, leaks, garbage and dead streetlights near you. Neighbours back it, and everyone can follow it until it is fixed.</p>
+        <button type="button" class="btn primary" onclick="document.getElementById('tab-report').click()">Report an issue</button>
       </div>
-      <div class="nav-actions">
-        <nav class="tabs" aria-label="Views">
-          <button type="button" id="tab-feed" class="tab active" data-view="view-feed" aria-current="page">Feed</button>
-          <button type="button" id="tab-report" class="tab" data-view="view-report">Report Issue</button>
-          <button type="button" id="tab-admin" class="tab" data-view="view-admin">Admin (Demo)</button>
-        </nav>
-        <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Toggle color theme">
-          <span class="theme-label">Theme</span>
-        </button>
+      <div class="map" aria-hidden="true">
+        <span class="pin p1">🚧<em>Reported</em></span>
+        <span class="pin p2">💧<em>In progress</em></span>
+        <span class="pin p3">💡<em>Resolved</em></span>
       </div>
     </div>
-  </header>
 
-  <main class="wrap">
-    <section id="view-feed">
-      <div class="hero-strip card">
-        <div>
-          <p class="eyebrow">Neighborhood Tracker</p>
-          <h2>Spot local issues. Track real fixes.</h2>
-          <p class="hero-copy">Browse verified street, utility, and sanitation reports across your blocks, upvote urgent repairs, and follow resolution progress.</p>
+    <div class="feed">
+      <div>
+        <div class="filters">
+          <input type="search" id="search-input" placeholder="Search issues, streets or landmarks" aria-label="Search issues">
+          <select id="filter-status" aria-label="Filter by status"><option value="All">All statuses</option><option>Reported</option><option>In Progress</option><option>Resolved</option></select>
+          <select id="sort-reports" aria-label="Sort reports"><option value="newest">Newest first</option><option value="upvotes">Most supported</option></select>
+          <div class="pills" role="group" aria-label="Filter by category"><button type="button" class="pill active" data-category="All">All</button><button type="button" class="pill" data-category="Roads">🚧 Roads</button><button type="button" class="pill" data-category="Water">💧 Water</button><button type="button" class="pill" data-category="Waste">🗑️ Waste</button><button type="button" class="pill" data-category="Streetlights">💡 Streetlights</button><button type="button" class="pill" data-category="Other">📍 Other</button></div>
         </div>
+        <div id="reports-grid" class="grid"></div>
       </div>
 
-      <div class="kpis">
-        <div class="card kpi"><span>Total</span><strong id="kpi-total">0</strong></div>
-        <div class="card kpi"><span>Reported</span><strong id="kpi-reported">0</strong></div>
-        <div class="card kpi"><span>In Progress</span><strong id="kpi-progress">0</strong></div>
-        <div class="card kpi"><span>Resolved</span><strong id="kpi-resolved">0</strong></div>
-      </div>
-
-      <div class="filters card">
-        <input type="search" id="search-input" placeholder="Search issues, streets, or landmarks" aria-label="Search issues">
-        <select id="filter-status" aria-label="Filter by status">
-          <option value="All">All statuses</option>
-          <option>Reported</option>
-          <option>In Progress</option>
-          <option>Resolved</option>
-        </select>
-        <select id="sort-reports" aria-label="Sort reports">
-          <option value="newest">Newest first</option>
-          <option value="upvotes">Most supported</option>
-        </select>
-
-        <div class="pills" role="group" aria-label="Filter by category">
-          <button type="button" class="pill active" data-category="All">All</button>
-          <button type="button" class="pill" data-category="Roads">Roads</button>
-          <button type="button" class="pill" data-category="Water">Water</button>
-          <button type="button" class="pill" data-category="Waste">Waste</button>
-          <button type="button" class="pill" data-category="Streetlights">Streetlights</button>
-          <button type="button" class="pill" data-category="Other">Other</button>
+      <aside class="rail">
+        <div class="card impact">
+          <h3>Community impact</h3>
+          <div class="ring" id="ring"><b id="ring-rate">0%</b><span>resolved</span></div>
+          <dl class="kpis">
+            <div><dt>Total</dt><dd id="kpi-total">0</dd></div>
+            <div><dt>Reported</dt><dd id="kpi-reported">0</dd></div>
+            <div><dt>In progress</dt><dd id="kpi-progress">0</dd></div>
+            <div><dt>Resolved</dt><dd id="kpi-resolved">0</dd></div>
+          </dl>
         </div>
-      </div>
+        <div class="card how">
+          <h3>How it works</h3>
+          <ol><li>Snap a photo and pin the spot</li><li>Neighbours upvote it</li><li>Track it until resolved</li></ol>
+        </div>
+      </aside>
+    </div>
+  </section>
 
-      <div id="reports-grid" class="grid"></div>
-    </section>
+  <section id="view-report" class="narrow" hidden>
+    <h2 class="title">Report an issue</h2>
+    <p class="note">Three quick steps. AI can pick the category for you.</p>
+    <form id="report-form">
+      <fieldset class="card"><legend>1. Add a photo</legend>
+        <label class="drop"><span>📷 Tap or drop a photo here</span><input type="file" id="input-photo" name="photo" accept="image/*"></label>
+        <img id="photo-preview" alt="Preview of your selected photo" hidden>
+      </fieldset>
+      <fieldset class="card"><legend>2. Describe it</legend>
+        <label>Title<input id="input-title" name="title" maxlength="100" placeholder="Broken storm drain cover" required></label>
+        <label>Description<textarea id="input-description" name="description" rows="4" placeholder="What is wrong, who it affects and how long it has been there" required></textarea></label>
+        <div class="ai-bar"><button id="btn-ai-suggest" type="button" class="btn ai-btn">Analyze with AI</button><p id="ai-status" class="note" aria-live="polite"></p></div>
+      </fieldset>
+      <fieldset class="card"><legend>3. Place and urgency</legend>
+        <label>Location<input id="input-location" name="location" placeholder="Main Road, near the bus stop" required></label>
+        <div class="row">
+          <label>Category<select id="input-category" name="category"><option>Roads</option><option>Water</option><option>Waste</option><option>Streetlights</option><option>Other</option></select></label>
+          <label>Severity<select id="input-severity" name="severity"><option>Low</option><option selected>Medium</option><option>High</option></select></label>
+        </div>
+      </fieldset>
+      <button type="submit" id="btn-submit" class="btn primary">Submit report</button>
+    </form>
+  </section>
 
-    <section id="view-report" hidden>
-      <div class="report-layout">
-        <form id="report-form" class="card form">
-          <div class="form-head">
-            <h2>Report an issue</h2>
-            <p class="note">Add a clear photo, pinpoint the block, and set severity so crews can triage faster.</p>
-          </div>
-          <label>Photo
-            <input type="file" id="input-photo" name="photo" accept="image/*">
-          </label>
-          <img id="photo-preview" alt="Preview of your selected photo" hidden>
-          <div class="ai-bar">
-            <button id="btn-ai-suggest" type="button" class="btn ai-btn">Analyze with AI</button>
-            <p id="ai-status" class="note" aria-live="polite"></p>
-          </div>
-          <label>Title
-            <input id="input-title" name="title" maxlength="100" placeholder="Broken storm drain cover" required>
-          </label>
-          <label>Description
-            <textarea id="input-description" name="description" rows="4" placeholder="Describe the hazard, affected lane or sidewalk, and how long it has persisted." required></textarea>
-          </label>
-          <label>Location
-            <input id="input-location" name="location" placeholder="Oak St &amp; 4th Ave crosswalk" required>
-          </label>
-          <div class="row">
-            <label>Category
-              <select id="input-category" name="category">
-                <option>Roads</option><option>Water</option><option>Waste</option>
-                <option>Streetlights</option><option>Other</option>
-              </select>
-            </label>
-            <label>Severity
-              <select id="input-severity" name="severity">
-                <option>Low</option><option selected>Medium</option><option>High</option>
-              </select>
-            </label>
-          </div>
-          <button type="submit" id="btn-submit" class="btn primary">Submit report</button>
-        </form>
-
-        <aside class="card report-aside" aria-label="Reporting guidance">
-          <h3>Helpful report checklist</h3>
-          <ul class="guide-list">
-            <li><strong>Frame the context:</strong> Include a wider shot so crews recognize the curb, pole, or intersection.</li>
-            <li><strong>Anchor the location:</strong> Pair street names with a storefront, bus stop, or house-number range.</li>
-            <li><strong>Match severity to risk:</strong> Reserve High for active traffic hazards, exposed wiring, or flooding.</li>
-          </ul>
-        </aside>
-      </div>
-    </section>
-
-    <section id="view-admin" hidden>
-        <p class="demo-note"><strong>Demo Mode:</strong> Status changes save live for testing.</p>
-      <div id="admin-list" class="card"></div>
-    </section>
-  </main>
-
+  <section id="view-admin" hidden>
+    <h2 class="title">Manage reports</h2>
+    <p class="demo-note"><strong>Demo mode:</strong> Status changes save live for testing.</p>
+    <div id="admin-list" class="card"></div>
+  </section>
+</main>
   <div id="toast" role="status" aria-live="polite" hidden></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/config.js"></script>
   <script src="js/app.js"></script>
+  <script>
+    // Progress ring: updates itself whenever app.js changes the counts
+    (function () {
+      var total = document.getElementById("kpi-total");
+      var resolved = document.getElementById("kpi-resolved");
+      function update() {
+        var all = Number(total.textContent) || 0;
+        var pct = all ? Math.round((Number(resolved.textContent) || 0) / all * 100) : 0;
+        document.getElementById("ring-rate").textContent = pct + "%";
+        document.getElementById("ring").style.setProperty("--done", pct + "%");
+      }
+      new MutationObserver(update).observe(document.querySelector(".kpis"), { childList: true, subtree: true, characterData: true });
+      update();
+    })();
+  </script>
 </body>
 </html>
